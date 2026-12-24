@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "depthmind"
+version = "1.0.0"
+description = "Metric depth from ordinary cameras, with an error estimate for every measurement"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "Arash Javadifar" }]
+dependencies = ["numpy>=1.26", "opencv-contrib-python-headless>=4.10"]
+
+[project.optional-dependencies]
+ai = ["onnxruntime>=1.18"]
+figures = ["matplotlib>=3.8"]
+dev = ["pytest>=8", "ruff>=0.9"]
+
+[project.scripts]
+depthmind = "depthmind.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["depthmind*"]
+
+[tool.setuptools.package-data]
+"depthmind.app" = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 140
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003", "RUF005", "RUF043", "E741", "E501", "SIM105"]
