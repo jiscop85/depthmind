@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.10" }
+          - { os: ubuntu-latest, python: "3.13" }
+          - { os: windows-latest, python: "3.12" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e .[dev]
+      - run: ruff check . && ruff format --check .
+        if: runner.os == 'Linux'
+      - run: python -m pytest
+
+  windows-start:
+    # What a user does: double-click start.bat on a fresh computer.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: start.bat
+        shell: cmd
+        env:
+          DEPTHMIND_CHECK: "1"
+      - run: .venv\Scripts\python -c "import onnxruntime as o; print(o.get_available_providers())"
+        shell: cmd
+
+  real-photos:
+    # The numbers of the README for real photos, network included.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/depthmind
+          key: depth-anything-v2-small-indoor
+      - run: pip install -e .[ai]
+      - run: python -m depthmind.experiments real > /dev/null && python tools/check_results.py
