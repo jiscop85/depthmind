@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>depthmind</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <strong class="name">depthmind</strong>
+  <div class="field"><label for="camera" data-t="camera"></label><select id="camera"></select></div>
+  <div class="field"><label for="samples" data-t="sample"></label><select id="samples"></select></div>
+  <button id="lang" class="plain" type="button"></button>
+</header>
+
+<nav id="steps" aria-label="Steps">
+  <button type="button" data-step="board"><i>1</i><span data-t="s_board"></span></button>
+  <button type="button" data-step="calibrate"><i>2</i><span data-t="s_calibrate"></span></button>
+  <button type="button" data-step="scene"><i>3</i><span data-t="s_scene"></span></button>
+  <button type="button" data-step="measure"><i>4</i><span data-t="s_measure"></span></button>
+  <button type="button" data-step="live"><i>5</i><span data-t="s_live"></span></button>
+  <button type="button" data-step="accuracy"><i>6</i><span data-t="s_accuracy"></span></button>
+</nav>
+
+<main>
+  <p id="message" role="status" hidden></p>
+
+  <section id="board" hidden>
+    <div class="stage paper"><img id="board-image" src="/board.png" alt=""></div>
+    <div class="side">
+      <h1 data-t="board_title"></h1>
+      <ol><li data-t="board_1"></li><li data-t="board_2"></li><li data-t="board_3"></li></ol>
+      <a class="button" href="/board.pdf" target="_blank" rel="noopener" data-t="board_open"></a>
+      <form id="line-form"><label for="line" data-t="line_label"></label>
+        <span class="unit"><input id="line" inputmode="decimal" value="100"><b>mm</b></span><button type="submit" data-t="save"></button></form>
+      <p class="hint" data-t="board_screen"></p>
+      <button type="button" id="board-full" class="plain" data-t="board_show"></button>
+    </div>
+  </section>
+
+  <section id="calibrate" hidden>
+    <div class="stage camera"><div class="view"><video playsinline muted></video><canvas class="over"></canvas>
+      <b class="edge l"></b><b class="edge r"></b><b class="edge t"></b><b class="edge b"></b></div><div class="qr"></div></div>
+    <div class="side">
+      <h1 data-t="cal_title"></h1>
+      <p id="cal-hint" class="lead"></p>
+      <div id="tilts"></div>
+      <div class="meter"><span id="cal-bar"></span></div><p id="cal-count" class="hint"></p>
+      <button type="button" id="cal-solve" data-t="cal_solve" disabled></button>
+      <button type="button" id="cal-reset" class="plain" data-t="cal_reset"></button>
+      <dl id="cal-result"></dl>
+    </div>
+  </section>
+
+  <section id="scene" hidden>
+    <div class="stage camera"><div class="view"><video playsinline muted></video><canvas class="over"></canvas></div><div class="qr"></div></div>
+    <div class="side">
+      <h1 data-t="scene_title"></h1>
+      <ol><li data-t="scene_1"></li><li data-t="scene_2"></li><li data-t="scene_3"></li></ol>
+      <button type="button" id="shoot" data-t="shoot"></button>
+      <div id="thumbs"></div><p id="scene-hint" class="lead"></p>
+      <button type="button" id="solve" data-t="solve" disabled></button>
+      <button type="button" id="clear" class="plain" data-t="clear"></button>
+      <details><summary data-t="ruler_title"></summary><p class="hint" data-t="ruler_text"></p>
+        <span class="unit"><input id="ruler" inputmode="decimal" aria-label="cm"><b>cm</b></span></details>
+    </div>
+  </section>
+
+  <section id="measure" hidden>
+    <div class="stage" id="measure-stage">
+      <div id="plate"><img id="photo" alt=""><img id="layer" alt=""><svg id="lines"></svg><canvas id="loupe" width="180" height="180" hidden></canvas></div>
+      <canvas id="cloud" hidden></canvas>
+      <div id="scale"><span id="near"></span><i></i><span id="far"></span></div>
+    </div>
+    <div class="side">
+      <h1 data-t="measure_title"></h1>
+      <div class="switch" id="views"><button type="button" data-view="photo" data-t="v_photo"></button><button type="button" data-view="depth" data-t="v_depth"></button><button type="button" data-view="ai" data-t="v_ai"></button><button type="button" data-view="cloud" data-t="v_cloud"></button></div>
+      <p id="measure-hint" class="lead" data-t="measure_hint"></p>
+      <output id="value"></output>
+      <form id="truth-form" hidden><label for="truth" data-t="truth"></label>
+        <span class="unit"><input id="truth" inputmode="decimal" required><b>cm</b></span><button type="submit" data-t="save"></button></form>
+      <button type="button" id="ai" data-t="ai"></button>
+      <dl id="facts"></dl>
+      <a class="plain" href="/cloud.ply" data-t="ply"></a>
+      <button type="button" id="export" class="plain" data-t="export"></button>
+    </div>
+  </section>
+
+  <section id="live" hidden>
+    <div class="stage pair"><div class="view"><video playsinline muted></video><b class="cross"></b></div><div class="view"><img id="live-depth" alt=""><b class="cross"></b></div></div>
+    <div class="side">
+      <h1 data-t="live_title"></h1>
+      <p class="lead" data-t="live_text"></p>
+      <output id="live-value"></output><p id="live-state" class="hint"></p>
+      <label for="live-side" data-t="live_side"></label>
+      <select id="live-side"><option value="210">210</option><option value="280" selected>280</option><option value="392">392</option><option value="518">518</option></select>
+      <button type="button" id="live-run" data-t="live_start"></button>
+      <dl id="live-facts"></dl>
+    </div>
+  </section>
+
+  <section id="accuracy" hidden>
+    <div class="wide"><h1 data-t="acc_title"></h1><p class="lead" data-t="acc_text"></p><div id="tables"></div>
+      <a class="button" href="/api/measurements.csv" data-t="csv"></a></div>
+  </section>
+</main>
+<script src="/static/text.js"></script>
+<script src="/static/cloud.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

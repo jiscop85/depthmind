@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>depthmind</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+</head>
+<body class="shot">
+<main>
+  <h1 data-t="p_title"></h1>
+  <p id="task" class="lead"></p>
+  <label class="button"><span data-t="p_shoot"></span><input id="one" type="file" accept="image/*" capture="environment"></label>
+  <label class="button second"><span data-t="p_many"></span><input id="many" type="file" accept="image/*" multiple></label>
+  <p id="message" role="status" hidden></p>
+  <p id="count" class="lead"></p>
+  <p class="hint" data-t="p_tips"></p>
+  <button id="lang" class="plain" type="button"></button>
+</main>
+<script src="text.js"></script>
+<script src="phone.js"></script>
+</body>
+</html>
