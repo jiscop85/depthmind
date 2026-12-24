@@ -1,0 +1,24 @@
+{
+  "size": [
+    741,
+    500
+  ],
+  "fx": 994.978,
+  "fy": 994.978,
+  "cx": 311.193,
+  "cy": 254.877,
+  "dist": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "sigma_f": 0.0,
+  "rms": 0.0,
+  "held_out": null,
+  "views": 0,
+  "tilted": null,
+  "orientation": 1,
+  "name": "middlebury_left"
+}

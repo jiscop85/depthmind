@@ -1,0 +1,15 @@
+{
+  "name": "simulated_desk",
+  "title": "Desk with boxes (simulated)",
+  "kind": "simulated",
+  "square_m": 0.035,
+  "photos": [
+    "photo1.jpg",
+    "photo2.jpg",
+    "photo3.jpg",
+    "photo4.jpg"
+  ],
+  "cameras": [
+    "camera.json"
+  ]
+}
