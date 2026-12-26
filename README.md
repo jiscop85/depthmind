@@ -10,7 +10,7 @@
 
 ## Try it
 
-Windows: [download the repository](https://github.com/jiscop85/depthmind/archive/refs/heads/main.zip), unpack it and double-click `start.bat` (needs [Python](https://www.python.org/downloads/) 3.10 or newer). Linux and macOS: `./start.sh`.
+Windows: [download the repository](https://github.com/jiscop85/depthmind/archive/refs/heads/main.zip), unpack it and double-click `start.bat` (needs [Python](https://www.python.org/downloads/) 3.10 to 3.14). Linux and macOS: `./start.sh`.
 
 The app opens in the browser. Choose a sample to see it work without a camera, or use your own:
 
