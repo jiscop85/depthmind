@@ -4,11 +4,9 @@
 
 [![CI](https://github.com/jiscop85/depthmind/actions/workflows/ci.yml/badge.svg)](https://github.com/jiscop85/depthmind/actions/workflows/ci.yml)
 
-![The app: lengths of boxes measured in a photo, drawn like dimensions on a technical drawing](docs/app.png)
+![Two photos of a motorcycle become a depth map and then a 3D scene that can be turned](docs/demo.webp)
 
-*The simulated sample. True widths from left to right: 10.7, 8.7, 12.4, 16.3 and 21.9 cm. Black squares and holes are places without texture; they stay empty instead of being guessed.*
-
-[راهنمای فارسی](docs/GUIDE.fa.md)
+*Real photos, calculated and shown by this program. Gaps are places that only one photo saw, or that have no texture. They stay empty instead of being guessed.*
 
 ## Try it
 
@@ -21,7 +19,11 @@ The app opens in the browser. Choose a sample to see it work without a camera, o
 3. **Photos.** Put the page into the scene. Take 3 to 5 photos, moving the camera sideways by about 7 cm per metre of distance.
 4. **Measure.** Click one point for its distance, two points for a length. Type in what a tape measure says, and the app keeps an accuracy table.
 
-A phone connects by QR code over the Wi-Fi and needs no installation. Photos stay on your computer.
+A phone connects by QR code over the Wi-Fi and needs no installation. Photos stay on your computer. Centimetres or inches, A4 or US Letter, English or [Persian](docs/GUIDE.fa.md): your choice. More help is in the [guide](docs/GUIDE.md).
+
+![The app: lengths of boxes measured in a photo, drawn like dimensions on a technical drawing](docs/app.png)
+
+*The simulated sample. True widths from left to right: 10.7, 8.7, 12.4, 16.3 and 21.9 cm.*
 
 ## How accurate is it?
 
@@ -118,4 +120,11 @@ The method was developed on scenes with seeds below 1000; the scenes above start
 
 MIT. Fonts, photos and the network have their own sources and licences: [THIRD_PARTY.md](THIRD_PARTY.md).
 
-Written by Arash Javadifar together with Claude (Anthropic).
+## Who did what
+
+A project by **Arash Javadifar**, built together with **Claude** (Anthropic).
+
+- Arash Javadifar: idea, goals and priorities, decisions, tests with real cameras (planned), owner and maintainer.
+- Claude: design of the method, code, tests, experiments and text, written on his instructions.
+
+Every commit names both.

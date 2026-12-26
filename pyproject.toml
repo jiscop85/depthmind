@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "depthmind"
-version = "1.0.0"
+version = "1.1.0"
 description = "Metric depth from ordinary cameras, with an error estimate for every measurement"
 readme = "README.md"
 requires-python = ">=3.10"

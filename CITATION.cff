@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it.
+title: "depthmind: metric depth from ordinary cameras, with an error estimate for every measurement"
+authors:
+  - family-names: Javadifar
+    given-names: Arash
+repository-code: https://github.com/jiscop85/depthmind
+license: MIT
+version: 1.1.0
+date-released: 2026-12-26
