@@ -12,6 +12,7 @@
   <strong class="name">depthmind</strong>
   <div class="field"><label for="camera" data-t="camera"></label><select id="camera"></select></div>
   <div class="field"><label for="samples" data-t="sample"></label><select id="samples"></select></div>
+  <div class="field"><label for="units" data-t="units"></label><select id="units"><option value="metric">cm, m</option><option value="imperial">in, ft</option></select></div>
   <button id="lang" class="plain" type="button"></button>
 </header>
 
@@ -33,6 +34,7 @@
       <h1 data-t="board_title"></h1>
       <ol><li data-t="board_1"></li><li data-t="board_2"></li><li data-t="board_3"></li></ol>
       <a class="button" href="/board.pdf" target="_blank" rel="noopener" data-t="board_open"></a>
+      <a class="button second" href="/board.pdf?letter" target="_blank" rel="noopener" data-t="board_letter"></a>
       <form id="line-form"><label for="line" data-t="line_label"></label>
         <span class="unit"><input id="line" inputmode="decimal" value="100"><b>mm</b></span><button type="submit" data-t="save"></button></form>
       <p class="hint" data-t="board_screen"></p>
@@ -64,14 +66,14 @@
       <button type="button" id="solve" data-t="solve" disabled></button>
       <button type="button" id="clear" class="plain" data-t="clear"></button>
       <details><summary data-t="ruler_title"></summary><p class="hint" data-t="ruler_text"></p>
-        <span class="unit"><input id="ruler" inputmode="decimal" aria-label="cm"><b>cm</b></span></details>
+        <span class="unit"><input id="ruler" inputmode="decimal" aria-label="cm"><b class="small-unit"></b></span></details>
     </div>
   </section>
 
   <section id="measure" hidden>
     <div class="stage" id="measure-stage">
       <div id="plate"><img id="photo" alt=""><img id="layer" alt=""><svg id="lines"></svg><canvas id="loupe" width="180" height="180" hidden></canvas></div>
-      <canvas id="cloud" hidden></canvas>
+      <canvas id="cloud" tabindex="0" hidden></canvas>
       <div id="scale"><span id="near"></span><i></i><span id="far"></span></div>
     </div>
     <div class="side">
@@ -80,7 +82,7 @@
       <p id="measure-hint" class="lead" data-t="measure_hint"></p>
       <output id="value"></output>
       <form id="truth-form" hidden><label for="truth" data-t="truth"></label>
-        <span class="unit"><input id="truth" inputmode="decimal" required><b>cm</b></span><button type="submit" data-t="save"></button></form>
+        <span class="unit"><input id="truth" inputmode="decimal" required><b class="small-unit"></b></span><button type="submit" data-t="save"></button></form>
       <button type="button" id="ai" data-t="ai"></button>
       <dl id="facts"></dl>
       <a class="plain" href="/cloud.ply" data-t="ply"></a>

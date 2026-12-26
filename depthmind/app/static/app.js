@@ -21,22 +21,30 @@ const number = text => { // Persian digits and the Persian decimal sign are fine
   const t = text.trim().replace(/[۰-۹]/g, c => "۰۱۲۳۴۵۶۷۸۹".indexOf(c)).replace(/[٠-٩]/g, c => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[٫,،]/g, ".");
   return t === "" ? NaN : Number(t);
 };
-const metres = v => v < 1 ? `${(100 * v).toFixed(1)} cm` : `${v.toFixed(v < 10 ? 2 : 1)} m`;
-const plusminus = (v, s) => v < 1 ? `${(100 * v).toFixed(1)} ± ${(200 * s).toFixed(1)} cm` : `${v.toFixed(3)} ± ${(2 * s).toFixed(3)} m`;
+let UNITS = /^en-(US|LR)/.test(navigator.language) ? "imperial" : "metric";
+try { UNITS = localStorage.getItem("units") || UNITS; } catch { /* private mode */ }
+const INCH = .0254, imperial = () => UNITS === "imperial", small = () => imperial() ? INCH : .01; // the unit in which people type
+const metres = v => imperial() ? (v < 1 ? `${(v / INCH).toFixed(2)} in` : `${(v / INCH / 12).toFixed(2)} ft`) : v < 1 ? `${(100 * v).toFixed(1)} cm` : `${v.toFixed(v < 10 ? 2 : 1)} m`;
+const plusminus = (v, s) => imperial() ? (v < 1 ? `${(v / INCH).toFixed(2)} ± ${(2 * s / INCH).toFixed(2)} in` : `${(v / INCH / 12).toFixed(2)} ± ${(2 * s / INCH / 12).toFixed(2)} ft`)
+  : v < 1 ? `${(100 * v).toFixed(1)} ± ${(200 * s).toFixed(1)} cm` : `${v.toFixed(3)} ± ${(2 * s).toFixed(3)} m`;
+const steps = v => imperial() ? `${(v / INCH).toFixed(1)}` : `${(100 * v).toFixed(1)}`; // short list without the unit
 function facts(list, rows) { list.replaceChildren(...rows.flatMap(([k, v]) => { const a = document.createElement("dt"), b = document.createElement("dd"), i = document.createElement("bdi"); a.textContent = k; i.textContent = v; b.append(i); return [a, b]; })); }
 const isPhone = () => S && S.camera_name === "phone";
 
 // ---------------------------------------------------------------- navigation
 async function go(next) {
   if (next === "measure" && !S.map) return say(T("need_map"), true);
-  if ((next === "scene") && !S.camera) { say(T("need_cal"), true); next = "calibrate"; } else say("");
-  step = next; liveOn = false; $("live-run").textContent = T("live_start");
-  if (next === "calibrate" || next === "scene") S = await api("/api/mode", { mode: next });
+  say(""); liveOn = false; $("live-run").textContent = T("live_start");
+  // Which camera it is, and whether it is calibrated, is known only after the browser has opened it.
+  if (next === "scene" && !S.camera && !isPhone()) try { await openCamera(); } catch { /* feed() explains it */ }
+  if (next === "scene" && !S.camera) { say(T("need_cal"), true); next = "calibrate"; }
+  step = next; S = await api("/api/mode", { mode: next });
   render(); await feed();
 }
 function render() {
   if (!S) return;
-  translate(); $("live-run").textContent = T(liveOn ? "live_stop" : "live_start");
+  translate(); $("units").value = UNITS; for (const e of document.querySelectorAll(".small-unit")) e.textContent = imperial() ? "in" : "cm";
+  $("live-run").textContent = T(liveOn ? "live_stop" : "live_start");
   for (const id of STEPS) $(id).hidden = id !== step;
   const done = { board: S.camera || S.calibration.count, calibrate: S.camera, scene: S.map, measure: history.length };
   for (const b of $("steps").children) { b.toggleAttribute("aria-current", b.dataset.step === step); b.classList.toggle("done", !!done[b.dataset.step]); }
@@ -148,10 +156,10 @@ function renderScene() {
 $("shoot").onclick = e => work(e.target, async () => {
   const d = await api("/api/photo", await grab($("scene").querySelector("video"))), s = d.scene; S = await api("/api/state");
   if (s.corners < 8) sceneNote = T("step_noboard");
-  else if (s.step_cm === null) sceneNote = T("step_first", s.distance_m);
-  else { const q = s.step_cm / (100 * s.distance_m); sceneNote = `${T("step_next", s.step_cm)} ${q < .03 ? T("step_near") : q > .3 ? T("step_far") : ""}`; }
+  else if (s.step_cm === null) sceneNote = T("step_first", metres(s.distance_m), metres(.07 * s.distance_m));
+  else { const q = s.step_cm / (100 * s.distance_m); sceneNote = `${T("step_next", metres(s.step_cm / 100))} ${q < .03 ? T("step_near") : q > .3 ? T("step_far") : ""}`; }
 });
-$("solve").onclick = e => work(e.target, async () => { const b = number($("ruler").value); S = await api("/api/scene/solve", Number.isFinite(b) && b > 0 ? { baseline_cm: b } : {}); fresh(); await go("measure"); });
+$("solve").onclick = e => work(e.target, async () => { const b = number($("ruler").value); S = await api("/api/scene/solve", Number.isFinite(b) && b > 0 ? { baseline_cm: 100 * b * small() } : {}); fresh(); await go("measure"); });
 $("clear").onclick = async () => { S = await api("/api/scene/clear", {}); sceneNote = ""; fresh(); render(); };
 
 // ---------------------------------------------------------------- measuring
@@ -160,21 +168,24 @@ function renderMeasure() {
   const m = S.map; if (!m) return;
   const key = `${S.changes}|${S.sample}|${m.features}|${m.coverage}`;
   if (loaded !== key) { loaded = key; $("photo").src = `/img/scene.jpg?${Math.random()}`; cloud && (cloud.key = ""); }
-  $("layer").hidden = view === "photo" || view === "cloud"; if (!$("layer").hidden) $("layer").src = view === "ai" ? `/img/ai.png?${key}` : `/img/depth.png?${key}`;
+  const layer = view === "ai" ? `/img/ai.png?${key}` : view === "depth" ? `/img/depth.png?${key}` : "";
+  $("layer").hidden = !layer; if (layer && $("layer").getAttribute("src") !== layer) { $("layer").src = layer; $("layer").classList.remove("sweep"); $("layer").decode().then(() => $("layer").classList.add("sweep")).catch(() => {}); }
+  if (!layer) $("layer").removeAttribute("src");
+  $("measure-hint").textContent = T(view === "cloud" ? "cloud_hint" : "measure_hint");
   $("plate").hidden = view === "cloud"; $("cloud").hidden = view !== "cloud"; $("scale").hidden = view === "photo" || view === "cloud";
   $("near").textContent = metres(m.near); $("far").textContent = metres(m.far); $("ai").hidden = m.ai; $("export").hidden = !!S.sample;
   for (const b of $("views").children) { b.setAttribute("aria-pressed", b.dataset.view === view); if (b.dataset.view === "ai") b.disabled = !m.ai; }
-  facts($("facts"), [[T("f_photos"), m.photos], [T("f_steps"), m.steps_cm.map(v => v.toFixed(1)).join(", ") + " cm"], [T("f_cover"), `${Math.round(100 * m.coverage)} %`], [T("f_repro"), `${m.reprojection_px} px`]]);
+  facts($("facts"), [[T("f_photos"), m.photos], [T("f_steps"), m.steps_cm.map(v => steps(v / 100)).join(", ") + (imperial() ? " in" : " cm")], [T("f_cover"), `${Math.round(100 * m.coverage)} %`], [T("f_repro"), `${m.reprojection_px} px`]]);
   paintValue(); drawLines(); if (view === "cloud") showCloud(key);
 }
 async function showCloud(key) {
   cloud ||= new CloudView($("cloud")); if (cloud.key === key) return cloud.draw(); cloud.key = key;
-  const data = await (await fetch("/cloud.bin")).arrayBuffer(); cloud.load(data, S.map.near, S.map.far, S.map.focal);
+  const data = await (await fetch("/cloud.bin")).arrayBuffer(); cloud.load(data, S.map);
 }
 function drawLines() { // dimension lines as on a technical drawing
   const [w, h] = S.map.size, svg = $("lines"), k = w / ($("plate").clientWidth || w); svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-  const parts = [...history, points.length ? { points, text: "" } : null].filter(Boolean).map(({ points: p, text }) => {
-    const [a, b] = p, tick = 9 * k; let d;
+  const parts = [...history, points.length ? { points } : null].filter(Boolean).map(({ points: p, value }) => {
+    const text = value === undefined ? "" : metres(value),  [a, b] = p, tick = 9 * k; let d;
     if (b) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [-u[1] * tick, u[0] * tick]; d = `M${a[0] - n[0]} ${a[1] - n[1]}l${2 * n[0]} ${2 * n[1]}M${b[0] - n[0]} ${b[1] - n[1]}l${2 * n[0]} ${2 * n[1]}M${a}L${b}`; }
     else d = `M${a[0] - tick} ${a[1]}h${2 * tick}M${a[0]} ${a[1] - tick}v${2 * tick}`;
     const flat = b && Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]); // the label stands beside the line, never on it
@@ -196,7 +207,7 @@ $("plate").addEventListener("click", async e => {
   if (history.pending) history.pop();
   points = [...points, place(e)]; history.pending = false; drawLines();
   try {
-    const m = await api("/api/measure", { points }); say(""); history.push({ points, text: metres(m.value) }); history.pending = points.length === 1; showValue(m);
+    const m = await api("/api/measure", { points }); say(""); history.push({ points, value: m.value }); history.pending = points.length === 1; showValue(m);
   } catch (err) { points.pop(); history.pending = false; $("truth-form").hidden = true; shown = null; paintValue(); points = []; say(err.message, true); }
   drawLines();
 });
@@ -211,7 +222,7 @@ function paintValue() {
   for (const k of ["ai_board", "ai_raw"]) if (m[k + "_m"]) { const e = document.createElement("span"); e.className = "guess"; e.textContent = T(k, metres(m[k + "_m"])); out.push(e); }
   $("value").replaceChildren(...out);
 }
-$("truth-form").onsubmit = async e => { e.preventDefault(); const v = number($("truth").value); if (!(v > 0)) return $("truth").focus(); try { await api("/api/record", { points: e.target.points, truth_cm: v }); say(T("saved")); $("truth-form").hidden = true; history.pending = false; points = []; } catch (err) { say(err.message, true); } };
+$("truth-form").onsubmit = async e => { e.preventDefault(); const v = number($("truth").value); if (!(v > 0)) return $("truth").focus(); try { await api("/api/record", { points: e.target.points, truth_cm: 100 * v * small() }); say(T("saved")); $("truth-form").hidden = true; history.pending = false; points = []; } catch (err) { say(err.message, true); } };
 $("views").onclick = e => { if (e.target.dataset.view) { view = e.target.dataset.view; renderMeasure(); } };
 $("ai").onclick = e => work(e.target, async () => { S = await api("/api/ai", {}); view = "ai"; });
 $("export").onclick = async () => { const name = prompt(T("export_name"), "my_desk"); if (name) try { say(T("exported", (await api("/api/export", { name, title: name })).folder)); S = await api("/api/state"); } catch (e) { say(e.message, true); } };
@@ -243,7 +254,7 @@ async function renderAccuracy() {
     if (!d[kind].length) continue;
     const h = document.createElement("h2"), t = document.createElement("table"), head = t.insertRow(); h.textContent = T(kind === "distance" ? "distance" : "length");
     for (const k of ["t_method", "t_n", "t_mean", "t_bias", "t_worst"]) { const c = document.createElement("th"); c.textContent = T(k); head.append(c); }
-    for (const s of d[kind]) { const r = t.insertRow(); for (const v of [T(s.key), s.n, `${s.mean_abs_pct.toFixed(1)} %  (${s.mae_cm.toFixed(1)} cm)`, `${s.bias_pct > 0 ? "+" : ""}${s.bias_pct.toFixed(1)} %`, `${s.worst_pct.toFixed(1)} %`]) { const c = r.insertCell(), b = document.createElement("bdi"); b.textContent = v; c.append(b); } }
+    for (const s of d[kind]) { const r = t.insertRow(); for (const v of [T(s.key), s.n, `${s.mean_abs_pct.toFixed(1)} %  (${metres(s.mae_cm / 100)})`, `${s.bias_pct > 0 ? "+" : ""}${s.bias_pct.toFixed(1)} %`, `${s.worst_pct.toFixed(1)} %`]) { const c = r.insertCell(), b = document.createElement("bdi"); b.textContent = v; c.append(b); } }
     out.push(h, t); const p = d[kind][0].inside_2_sigma_pct; if (p !== undefined) out.push(Object.assign(document.createElement("p"), { textContent: T("t_inside", Math.round(p)), className: "hint" }));
   }
   if (d.rows.length) {
@@ -257,6 +268,7 @@ async function renderAccuracy() {
   } else out.push(Object.assign(document.createElement("p"), { textContent: T("acc_none") }));
   $("tables").replaceChildren(...out);
 }
+$("units").onchange = e => { UNITS = e.target.value; try { localStorage.setItem("units", UNITS); } catch { /* private mode */ } sceneNote = ""; render(); };
 
 // ---------------------------------------------------------------- start
 $("steps").onclick = e => { const b = e.target.closest("button"); if (b) go(b.dataset.step).catch(err => say(err.message, true)); };

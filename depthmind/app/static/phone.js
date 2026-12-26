@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 let last = null;
 function show(s) {
   last = s; translate();
-  $("task").textContent = T(s.mode === "scene" ? "p_scene" : "p_cal");
+  $("task").textContent = T({ scene: "p_scene", calibrate: "p_cal" }[s.mode] || "p_wait");
   $("count").textContent = s.mode === "scene" ? `${T("f_photos")}: ${s.photos}` : T("cal_count", s.calibration.count, s.calibration.target);
 }
 function say(text, bad) { const m = $("message"); m.hidden = !text; m.textContent = text; m.className = bad ? "bad" : ""; }

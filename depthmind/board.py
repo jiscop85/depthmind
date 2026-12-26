@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
-A4 = (210.0, 297.0)
+PAPER = {"a4": (210.0, 297.0), "letter": (215.9, 279.4)}  # millimetres
 
 
 @dataclass(frozen=True)
@@ -69,14 +69,15 @@ class Board:
         size = (self.cols * pixels_per_square, self.rows * pixels_per_square)
         return self._cv.generateImage(size, marginSize=0, borderBits=1)
 
-    def pdf(self) -> bytes:
-        """One A4 page in real size, drawn as vectors, with a 100 mm line to check the printer."""
+    def pdf(self, paper: str = "a4") -> bytes:
+        """One page in real size, drawn as vectors, with a 100 mm line to check the printer."""
+        page = PAPER[paper]
         mm = 72 / 25.4
         cell = 1000 * self.square / 50  # the drawing is made of these small cells
         w, h = self.cols * 50 * cell, self.rows * 50 * cell
-        if w > A4[0] - 16 or h > A4[1] - 36:
-            raise ValueError("the board does not fit on A4")
-        x0, y0 = (A4[0] - w) / 2, A4[1] - 10 - h
+        if w > page[0] - 16 or h > page[1] - 32:
+            raise ValueError("the board does not fit on the paper")
+        x0, y0 = (page[0] - w) / 2, page[1] - 9 - h
         ops = ["0 g"]
 
         def rect(x: float, y: float, a: float, b: float) -> None:  # millimetres, y from the top of the board
@@ -102,7 +103,7 @@ class Board:
                             rect(left + j * m / 6, top + i * m / 6, n * m / 6, m / 6 + (0.02 if i < 5 else 0))
                         j += max(n, 1)
         ops.append("f")
-        lx, ly = (A4[0] - 100) / 2, y0 - 9
+        lx, ly = (page[0] - 100) / 2, y0 - 9
         for x, y, a, b in ((lx, ly, 100, 0.4), (lx - 0.2, ly - 2, 0.4, 4.4), (lx + 99.8, ly - 2, 0.4, 4.4)):
             ops.append(f"{x * mm:.4f} {y * mm:.4f} {a * mm:.4f} {b * mm:.4f} re f")
         for text, y in (
@@ -114,7 +115,7 @@ class Board:
         objects = [
             b"<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>",
             b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {A4[0] * mm:.3f} {A4[1] * mm:.3f}] /Contents 4 0 R "
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {page[0] * mm:.3f} {page[1] * mm:.3f}] /Contents 4 0 R "
             "/Resources << /Font << /F1 5 0 R >> >> >>".encode(),
             b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
             b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",

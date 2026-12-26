@@ -24,6 +24,7 @@ def main(argv: list[str] | None = None) -> int:
 
     a = sub.add_parser("board", help="write the board as a PDF")
     a.add_argument("file", nargs="?", default="board.pdf")
+    a.add_argument("--paper", choices=["a4", "letter"], default="a4")
 
     a = sub.add_parser("calibrate", help="calibrate a camera from photos of the board")
     a.add_argument("photos", nargs="+")
@@ -61,7 +62,7 @@ def _run(args) -> int:
     elif args.command == "board":
         from .board import Board
 
-        Path(args.file).write_bytes(Board().pdf())
+        Path(args.file).write_bytes(Board().pdf(args.paper))
         print(f"{args.file}: print at 100 % and check the 100 mm line.")
     elif args.command == "calibrate":
         from .board import Board
