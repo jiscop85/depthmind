@@ -1,5 +1,6 @@
 import json
 import struct
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -45,6 +46,7 @@ def test_board_pdf_has_real_size(tmp_path):
     assert w == pytest.approx(35 * 72 / 25.4, abs=1e-3) and h == pytest.approx(w, abs=1e-3)
     start = int(pdf.split(b"startxref\n")[1].split()[0])
     assert pdf[start : start + 4] == b"xref"
+    assert b"/MediaBox [0 0 612.000 792.000]" in Board().pdf("letter")
     with pytest.raises(ValueError):
         Board(square=0.05).pdf()
 
@@ -140,9 +142,51 @@ def test_session_from_calibration_to_table(tmp_path, calibration_photos, triple)
             s.record([(x, y)], bad)
 
     out = s.export_sample(tmp_path / "samples/mine", "My desk")  # a capture can be repeated by others
+    with pytest.raises(CaptureError, match="exists already"):  # and never overwrites another one
+        s.export_sample(out, "My desk")
     again = Session(tmp_path / "other")
     again.open_sample(out)
     assert np.nanmedian(np.abs(again.map.depth / s.map.depth - 1)) < 0.005
+
+
+def test_own_photos_never_mix_with_a_sample(tmp_path, triple):
+    s = Session(tmp_path)
+    triple.camera.save(s.camera_file())
+    s.open_sample(Path(__file__).parent.parent / "samples/simulated_desk")
+    with pytest.raises(CaptureError, match="already calculated"):
+        s.solve()
+    s.add_photo(triple.photos[0])
+    assert len(s.photos) == 1 and s.sample is None and s.map is None
+
+
+def test_the_camera_is_still_known_after_a_restart(tmp_path, triple):
+    s = Session(tmp_path)
+    s.choose("integrated_webcam")
+    triple.camera.save(s.camera_file())
+    assert Session(tmp_path).camera() is not None
+
+
+def test_new_board_size_discards_the_old_result(tmp_path, triple):
+    s = Session(tmp_path)
+    triple.camera.save(s.camera_file())
+    for p in triple.photos:
+        s.add_photo(p)
+    before = s.solve().depth
+    s.set_line(98)
+    assert s.map is None
+    assert np.nanmedian(s.solve().depth / before) == pytest.approx(0.98, abs=0.002)
+
+
+def test_forget_survives_line_breaks_in_a_note(tmp_path, triple):
+    s = Session(tmp_path)
+    triple.camera.save(s.camera_file())
+    for p in triple.photos:
+        s.add_photo(p)
+    s.solve()
+    s.record([(480, 60)], 2.0, "first\nline")
+    s.record([(480, 60)], 3.0)
+    s.forget(0)
+    assert [r["truth_m"] for r in s.measurements()] == [3.0]
 
 
 def test_printed_size_changes_the_scale(tmp_path):

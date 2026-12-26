@@ -105,12 +105,20 @@ def test_phone_reaches_the_upload_only(app, calibration_photos):
     for path in ("/", "/wrong/", f"/{token[:-1]}/", "/api/state", "/board.pdf"):
         assert call(port, "GET", path)[0] in (403, 404), path
     assert call(port, "GET", f"/{token}/api/state")[0] == 404
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    c.sock = __import__("socket").create_connection(("127.0.0.1", port))
+    c.sock.sendall(b"GET /\xff\xfe/ HTTP/1.1\r\nHost: x\r\n\r\n")
+    assert b"403" in c.sock.recv(100)
+    c.close()
     assert call(port, "GET", f"/{token}/app.js")[0] == 404
     assert call(port, "GET", f"/{token}/")[0] == 200 and call(port, "GET", f"/{token}/text.js")[0] == 200
     photo = jpeg(calibration_photos[0])
     assert call(port, "POST", "/wrong/photo", photo)[0] == 403
     assert call(port, "POST", f"/{token}/photo", photo)[0] == 422  # the computer expects another camera
     call(port_of(app), "POST", "/api/camera", {"name": "phone"})
+    call(port_of(app), "POST", "/api/mode", {"mode": "measure"})
+    assert call(port, "POST", f"/{token}/photo", photo)[0] == 422  # a late photo must not destroy a result
+    call(port_of(app), "POST", "/api/mode", {"mode": "calibrate"})
     status, d = call(port, "POST", f"/{token}/photo", photo)
     assert status == 200 and d["look"]["accepted"] and d["calibration"]["count"] == 1
 
@@ -144,6 +152,7 @@ def test_live_mode_uses_the_board_for_scale(app, triple, monkeypatch):
     blank = type(triple.photos[0])(np.full_like(triple.photos[0].bgr, 100))
     later = s.live(blank, 280)
     assert later["metric"] and not later["board"] and later["scale_age_s"] < 5
+    assert not s.live(blank, 518)["metric"]  # another input size has another scale; the old one would be wrong
 
 
 def test_model_download_is_checked(tmp_path, monkeypatch):

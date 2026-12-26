@@ -5,7 +5,6 @@ from __future__ import annotations
 import csv
 import json
 import re
-import shutil
 import threading
 import time
 from dataclasses import dataclass, field, replace
@@ -105,10 +104,16 @@ class Session:
         self.mono = None
         self.ai: dict | None = None
         self.sample: str | None = None
-        self._live = {"scale": None, "at": 0.0}
+        self._live = {"key": None, "scale": None, "at": 0.0}
         settings = self.folder / "settings.json"
         if settings.exists():
-            self.set_line(json.loads(settings.read_text(encoding="utf-8"))["line_mm"])
+            stored = json.loads(settings.read_text(encoding="utf-8"))
+            self.camera_name = stored.get("camera", self.camera_name)
+            self.set_line(stored["line_mm"])
+
+    def _remember(self) -> None:
+        text = json.dumps({"line_mm": self.line_mm, "camera": self.camera_name})
+        (self.folder / "settings.json").write_text(text, encoding="utf-8")
 
     # --- board and cameras -------------------------------------------------------------------------------------
 
@@ -117,8 +122,10 @@ class Session:
         if not 60 <= mm <= 140:
             raise CaptureError("The line should be close to 100 mm. Measure it again.")
         self.line_mm, self.board = float(mm), replace(Board(), square=Board().square * mm / 100)
-        (self.folder / "settings.json").write_text(json.dumps({"line_mm": self.line_mm}), encoding="utf-8")
+        self._remember()
         self.calibration = Calibration()
+        if not self.sample:
+            self.map = self.ai = None  # calculated with the old size
 
     def camera_file(self, name: str | None = None) -> Path:
         name = self.camera_name if name is None else name
@@ -133,8 +140,9 @@ class Session:
     def choose(self, name: str) -> None:
         self.camera_file(name)
         if name != self.camera_name or self.sample:
-            self.camera_name, self.calibration, self.sample = name, Calibration(), None
+            self.camera_name, self.calibration = name, Calibration()
             self.clear_scene()
+            self._remember()
 
     def calibrate(self) -> Camera:
         c = self.calibration
@@ -149,13 +157,15 @@ class Session:
     # --- scene -------------------------------------------------------------------------------------------------
 
     def clear_scene(self) -> None:
-        self.photos, self.map, self.ai = [], None, None
+        self.photos, self.map, self.ai, self.sample = [], None, None, None
 
     def add_photo(self, photo: Photo) -> dict:
         cam = self.camera()
         if cam is None:
             raise CaptureError("Calibrate this camera first.")
         cam.check(photo.size, photo.orientation)
+        if self.sample:
+            self.clear_scene()  # photos of a sample must never mix with the user's own
         if len(self.photos) >= 6:
             raise CaptureError("Six photos are enough. Calculate now, or start a new scene.")
         ids, points = self.board.detect(photo.gray)
@@ -169,7 +179,7 @@ class Session:
                     a, b = self._board_centre(cam, *first)[0], pose[0]
                     out["step_cm"] = round(100 * float(np.linalg.norm(a - b)), 1)
         self.photos.append(photo)
-        self.map, self.ai, self.sample = None, None, None
+        self.map = self.ai = None
         return out
 
     def _board_centre(self, cam: Camera, ids, points) -> tuple[np.ndarray, np.ndarray]:
@@ -180,6 +190,8 @@ class Session:
         return (-R.T @ t).ravel(), R @ middle + t.ravel()
 
     def solve(self, baseline_m: float | None = None) -> DepthMap:
+        if self.sample:
+            raise CaptureError("This sample is already calculated. Start a new scene to use your own photos.")
         cam = self.camera()
         if cam is None:
             raise CaptureError("Calibrate this camera first.")
@@ -254,11 +266,15 @@ class Session:
     def forget(self, index: int) -> None:
         """Remove one stored value, for example after a typing mistake."""
         path = self.folder / "measurements.csv"
-        lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
-        if not 0 <= index < len(lines) - 1:
+        rows = []
+        if path.exists():
+            with path.open(encoding="utf-8", newline="") as f:
+                rows = list(csv.reader(f))
+        if not 0 <= index < len(rows) - 1:
             raise CaptureError("This value does not exist.")
-        del lines[index + 1]
-        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        del rows[index + 1]
+        with path.open("w", encoding="utf-8", newline="") as f:
+            csv.writer(f).writerows(rows)
 
     # --- live -------------------------------------------------------------------------------------------------
 
@@ -276,11 +292,14 @@ class Session:
         if small is not image:
             depth = cv2.resize(depth, photo.size, interpolation=cv2.INTER_LINEAR)
         now = time.time()
+        key = (self.camera_name, side)  # the scale of the network depends on the size of its input
+        if self._live["key"] != key:
+            self._live = {"key": key, "scale": None, "at": 0.0}
         found = anchor(depth, cv2.cvtColor(image, cv2.COLOR_BGR2GRAY), K, self.board) if K is not None else None
         if found:
             old = self._live["scale"]
             fresh = old is None or now - self._live["at"] > 3
-            self._live = {"scale": found.scale if fresh else 0.7 * old + 0.3 * found.scale, "at": now}
+            self._live |= {"scale": found.scale if fresh else 0.7 * old + 0.3 * found.scale, "at": now}
         scale = self._live["scale"] if K is not None else None
         return {
             "depth": depth * (scale or 1.0), "metric": scale is not None, "board": found is not None,
@@ -306,11 +325,11 @@ class Session:
     def export_sample(self, target: str | Path, title: str) -> Path:
         """Save the current scene so that others can repeat it. Photos are written without any metadata."""
         cam = self.camera()
-        if not self.photos or cam is None or self.sample:
+        if self.map is None or cam is None or self.sample:
             raise CaptureError("Take and calculate your own scene first.")
         target = Path(target)
         if target.exists():
-            shutil.rmtree(target)
+            raise CaptureError(f"A sample with the name '{target.name}' exists already. Choose another name.")
         names = []
         for i, p in enumerate(self.photos, 1):
             names.append(f"photo{i}.jpg")

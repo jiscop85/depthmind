@@ -151,7 +151,8 @@ class AppHandler(Handler):
         if url.path.startswith("/static/"):
             return self.static(url.path[8:])
         if url.path == "/board.pdf":
-            return self.reply(s.board.pdf() if s.line_mm == 100 else type(s.board)().pdf(), "application/pdf")
+            paper = "letter" if "letter" in url.query else "a4"
+            return self.reply(type(s.board)().pdf(paper), "application/pdf")
         if url.path == "/board.png":
             return self.reply(png(s.board.image(160)), "image/png")
         if url.path == "/api/state":
@@ -187,7 +188,7 @@ class AppHandler(Handler):
                     ply(*dm.cloud()), "application/octet-stream", extra={"Content-Disposition": "attachment; filename=scene.ply"}
                 )
             if url.path == "/cloud.bin":
-                step = max(1, int(np.ceil(np.sqrt(np.isfinite(dm.depth).sum() / 250_000))))
+                step = max(1, int(np.ceil(np.sqrt(np.isfinite(dm.depth).sum() / 400_000))))
                 p, c = dm.cloud(step)
                 return self.reply(np.uint32(len(p)).tobytes() + p.astype("<f4").tobytes() + c.tobytes(), "application/octet-stream")
         self.json({"error": "not found"}, 404)
@@ -208,7 +209,7 @@ class AppHandler(Handler):
             elif url.path == "/api/camera":
                 s.choose(str(args["name"]))
             elif url.path == "/api/mode":
-                app.mode = "scene" if args.get("mode") == "scene" else "calibrate"
+                app.mode = args["mode"] if args.get("mode") in ("calibrate", "scene") else "wait"
             elif url.path == "/api/calibrate/reset":
                 s.calibration = type(s.calibration)()
             elif url.path == "/api/calibrate":
@@ -216,7 +217,6 @@ class AppHandler(Handler):
                 return self.json({"verdict": cam.verdict(), "camera": app.describe(cam)})
             elif url.path == "/api/scene/clear":
                 s.clear_scene()
-                s.sample = None
             elif url.path == "/api/scene/solve":
                 b = args.get("baseline_cm")
                 s.solve(float(b) / 100 if b else None)
@@ -263,7 +263,8 @@ class PhoneHandler(Handler):
 
     def _ok(self) -> bool:
         path = urlsplit(self.path).path
-        good = secrets.compare_digest(path.split("/")[1] if path.count("/") >= 1 else "", self.app.token)
+        given = path.split("/")[1] if path.count("/") >= 1 else ""
+        good = secrets.compare_digest(given.encode("utf-8", "replace"), self.app.token.encode())
         if not good:
             self.close_connection = True
             self.json({"error": "forbidden"}, 403)
@@ -340,11 +341,23 @@ class App:
                 "ai": bool(s.ai),
                 "ai_scale": s.ai and s.ai["scale"],
                 "focal": float(dm.K[0, 0] / dm.image.shape[1]),
+                "views": self._views(dm),
             }
+        return out
+
+    @staticmethod
+    def _views(dm) -> list[dict]:
+        """Position and direction of every photo as seen from the first one, for the 3D view."""
+        out = []
+        for i in range(len(dm.poses.R)):
+            R, t = dm.poses.relative(0, i)
+            out.append({"centre": (-R.T @ t).tolist(), "turn": R.tolist()})
         return out
 
     def receive(self, data: bytes, live: bool) -> dict:
         photo, s = decode(data), self.session
+        if self.mode == "wait":
+            raise CaptureError("Open 'Calibrate' or 'Photos' on the computer first.")
         if not live:
             self.changes += 1
         if self.mode == "scene":
